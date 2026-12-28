@@ -77,6 +77,8 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           APPIMAGE_EXTRACT_AND_RUN: "1"
         with:
           tagName: ${{ github.ref_name }}
@@ -103,12 +105,12 @@ jobs:
           args: ${{ matrix.args }}
 
   publish-checksums:
-    name: Generate SHA256SUMS.txt & Publish Release
+    name: Generate latest.json, SHA256SUMS.txt & Publish Release
     needs: build-desktop
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - name: Download release assets, compute SHA256SUMS.txt, and publish
+      - name: Download release assets, build deterministic latest.json + SHA256SUMS.txt, and publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -117,19 +119,68 @@ jobs:
           mkdir -p release-assets
           gh release download "$TAG" -R "$REPO" -D release-assets --clobber
           cd release-assets
-          rm -f SHA256SUMS.txt
-          sha256sum * > SHA256SUMS.txt
-          gh release upload "$TAG" -R "$REPO" SHA256SUMS.txt --clobber
+          rm -f SHA256SUMS.txt latest.json
+
+          python3 - <<'PY'
+          import glob, json, os
+          from datetime import datetime, timezone
+
+          repo = os.environ["REPO"]
+          tag = os.environ["TAG"]
+          version = tag.lstrip("v")
+          base = f"https://github.com/{repo}/releases/download/{tag}"
+
+          def pick_platform(patterns):
+              for pat in patterns:
+                  matches = sorted(glob.glob(pat))
+                  for m in matches:
+                      sig_path = m + ".sig"
+                      if os.path.isfile(sig_path):
+                          sig = open(sig_path, encoding="utf-8").read().strip()
+                          return {"signature": sig, "url": f"{base}/{os.path.basename(m)}"}
+              return None
+
+          platforms = {}
+          win = pick_platform(["*-setup.exe", "*.msi"])
+          if win:
+              platforms["windows-x86_64"] = win
+          lin = pick_platform(["*.AppImage"])
+          if lin:
+              platforms["linux-x86_64"] = lin
+          mac_arm = pick_platform(["*_aarch64.app.tar.gz"])
+          if mac_arm:
+              platforms["darwin-aarch64"] = mac_arm
+          mac_x64 = pick_platform(["*_x64.app.tar.gz"])
+          if mac_x64:
+              platforms["darwin-x86_64"] = mac_x64
+
+          manifest = {
+              "version": version,
+              "notes": f"UNINA BDD Esame 30L Suite {tag} — Aggiornamento automatico firmato.",
+              "pub_date": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "platforms": platforms,
+          }
+          with open("latest.json", "w", encoding="utf-8") as fp:
+              json.dump(manifest, fp, indent=2)
+          print("Generated latest.json platforms:", list(platforms.keys()))
+          assert len(platforms) >= 4, f"Expected all 4 updater platforms, got {list(platforms.keys())}"
+          PY
+
+          sha256sum $(ls | grep -vE '^(SHA256SUMS\.txt|latest\.json|.*\.sig)$') > SHA256SUMS.txt
+          gh release upload "$TAG" -R "$REPO" latest.json SHA256SUMS.txt --clobber
           gh release edit "$TAG" -R "$REPO" --draft=false --latest --notes-file - <<'EOF'
           ## UNINA BDD Esame 30L Suite — App Desktop Offline + Multi-Agent AI
 
           Progetto studentesco open-source **non ufficiale** dell'ecosistema [UNINA-INFORMATICA](https://github.com/Carloj005/UNINA-INFORMATICA).
 
+          ### Aggiornamento Automatico Integrato
+          Dalla versione `v1.0.1` l'app Desktop (Windows, macOS e Linux AppImage) verifica automaticamente le nuove GitHub Releases firmate (`latest.json`) e ti permette di aggiornare e riavviare in 1 click.
+
           ### Download Rapido
           - **Windows (x64)**: `.msi` oppure `-setup.exe`
           - **macOS Apple Silicon (M1–M4)**: `_aarch64.dmg`
           - **macOS Intel (x64)**: `_x64.dmg`
-          - **Linux**: `.AppImage` (universale), `.deb` (Ubuntu/Debian) o `.rpm` (Fedora)
+          - **Linux**: `.AppImage` (universale, con auto-aggiornamento integrato), `.deb` (Ubuntu/Debian) o `.rpm` (Fedora)
           - **Browser / Android / iOS (zero installazione, PWA offline)**: https://carloj005.github.io/UNINA-INFORMATICA-BDD-Suite/
 
           ### Nota Firma Digitale (SmartScreen / Gatekeeper)

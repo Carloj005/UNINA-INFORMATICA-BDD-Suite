@@ -1,4 +1,4 @@
-const CACHE_NAME = 'unina-bdd-suite-v1';
+const CACHE_NAME = 'unina-bdd-suite-v1.0.1';
 const CORE_PRECACHE = [
   './',
   './index.html',

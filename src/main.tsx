@@ -15,8 +15,21 @@ if (!isTauriRuntime() && 'serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
     const base = import.meta.env.BASE_URL || '/';
     const swUrl = `${base.endsWith('/') ? base : `${base}/`}sw.js`;
-    navigator.serviceWorker.register(swUrl).catch(() => {
-      /* ignore SW registration issues in restricted contexts */
-    });
+    navigator.serviceWorker
+      .register(swUrl)
+      .then((reg) => {
+        reg.addEventListener('updatefound', () => {
+          const installing = reg.installing;
+          if (!installing) return;
+          installing.addEventListener('statechange', () => {
+            if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+              window.dispatchEvent(new CustomEvent('unina-bdd-sw-update'));
+            }
+          });
+        });
+      })
+      .catch(() => {
+        /* ignore SW registration issues in restricted contexts */
+      });
   });
 }

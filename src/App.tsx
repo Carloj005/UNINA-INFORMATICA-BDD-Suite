@@ -14,6 +14,9 @@ import {
   Cpu,
   StickyNote,
   ExternalLink,
+  RefreshCw,
+  ArrowDownToLine,
+  X,
 } from 'lucide-react';
 import type {
   AiSettings,
@@ -32,6 +35,7 @@ import type {
   GuidedProgress,
 } from './types';
 import { api } from './api';
+import { APP_VERSION, checkForAppUpdate, type AvailableUpdate } from './engine/appUpdater';
 import { ZeroTo30LView } from './components/ZeroTo30LView';
 import { GuidedPathView } from './components/GuidedPathView';
 import { CoachNotesView } from './components/CoachNotesView';
@@ -75,6 +79,11 @@ export const App: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
+  const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [updateInstalling, setUpdateInstalling] = useState(false);
+  const [updateProgress, setUpdateProgress] = useState<number | null>(null);
+  const [updateStatusMsg, setUpdateStatusMsg] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const [exams, setExams] = useState<Exam[]>([]);
@@ -245,6 +254,71 @@ export const App: React.FC = () => {
     };
     boot();
   }, []);
+
+  // Automatic silent update check on startup + PWA Service Worker update listener
+  useEffect(() => {
+    const onSwUpdate = () => {
+      setAvailableUpdate({
+        mode: 'pwa',
+        version: 'Nuova Web App',
+        notes: 'È pronta una versione aggiornata della Web App offline. Ricarica per applicarla subito.',
+        releaseUrl: `${REPO_URL}/releases`,
+        install: async () => {
+          window.location.reload();
+        },
+      });
+    };
+    window.addEventListener('unina-bdd-sw-update', onSwUpdate);
+    const timer = window.setTimeout(() => {
+      checkForAppUpdate()
+        .then((res) => {
+          if (res.status === 'available' && res.update) {
+            setAvailableUpdate(res.update);
+          }
+        })
+        .catch(() => {});
+    }, 2500);
+    return () => {
+      window.removeEventListener('unina-bdd-sw-update', onSwUpdate);
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  const handleManualUpdateCheck = async () => {
+    if (updateChecking) return;
+    setUpdateChecking(true);
+    setUpdateStatusMsg(null);
+    try {
+      const res = await checkForAppUpdate();
+      if (res.status === 'available' && res.update) {
+        setAvailableUpdate(res.update);
+      } else if (res.status === 'up_to_date') {
+        setUpdateStatusMsg(`Sei già aggiornato all'ultima versione (v${APP_VERSION}).`);
+        window.setTimeout(() => setUpdateStatusMsg(null), 4000);
+      } else {
+        setUpdateStatusMsg(res.error || 'Impossibile verificare aggiornamenti (modalità offline).');
+        window.setTimeout(() => setUpdateStatusMsg(null), 4500);
+      }
+    } finally {
+      setUpdateChecking(false);
+    }
+  };
+
+  const handleInstallUpdate = async () => {
+    if (!availableUpdate?.install || updateInstalling) return;
+    setUpdateInstalling(true);
+    setUpdateProgress(0);
+    setUpdateStatusMsg(null);
+    try {
+      await availableUpdate.install((pct) => setUpdateProgress(pct));
+    } catch (err) {
+      setUpdateInstalling(false);
+      setUpdateProgress(null);
+      setUpdateStatusMsg(
+        `Aggiornamento automatico non riuscito (${err instanceof Error ? err.message : 'errore'}). Puoi scaricarlo manualmente da GitHub Releases.`,
+      );
+    }
+  };
 
   const persistProgress = async (next: ProgressState) => {
     setProgress(next);
@@ -621,6 +695,81 @@ export const App: React.FC = () => {
         </div>
       </header>
 
+      {availableUpdate && (
+        <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3">
+          <div className="px-4 py-3 rounded-xl bg-gradient-to-r from-[#0F2C59] to-[#1D4ED8] text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <div className="text-xs font-extrabold flex items-center gap-1.5">
+                <ArrowDownToLine className="w-4 h-4 shrink-0 text-[#D9AE70]" />
+                <span>
+                  {availableUpdate.mode === 'pwa'
+                    ? 'Nuova versione Web App disponibile!'
+                    : `Aggiornamento disponibile: v${availableUpdate.version} (attuale v${APP_VERSION})`}
+                </span>
+              </div>
+              <div className="text-[11px] text-blue-100 line-clamp-2">{availableUpdate.notes}</div>
+              {updateInstalling && (
+                <div className="mt-1.5 w-full max-w-xs h-1.5 rounded-full bg-white/20 overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-400 transition-all"
+                    style={{ width: `${updateProgress ?? 50}%` }}
+                  />
+                </div>
+              )}
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {availableUpdate.install ? (
+                <button
+                  type="button"
+                  disabled={updateInstalling}
+                  onClick={handleInstallUpdate}
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  {updateInstalling ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>{updateProgress !== null ? `Scaricamento ${updateProgress}%...` : 'Installazione...'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <ArrowDownToLine className="w-3.5 h-3.5" />
+                      <span>{availableUpdate.mode === 'pwa' ? 'Ricarica ora' : 'Aggiorna e riavvia ora'}</span>
+                    </>
+                  )}
+                </button>
+              ) : (
+                <a
+                  href={availableUpdate.releaseUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5"
+                >
+                  Scarica Release <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+              {!updateInstalling && (
+                <button
+                  type="button"
+                  onClick={() => setAvailableUpdate(null)}
+                  title="Nascondi avviso aggiornamento"
+                  className="p-1.5 rounded-lg hover:bg-white/15 text-blue-100 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {updateStatusMsg && (
+        <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3">
+          <div className="px-3.5 py-2 rounded-xl bg-blue-50 dark:bg-[#14233D] border border-blue-200 dark:border-[#293B5C] text-[#0F2C59] dark:text-[#93C5FD] text-xs font-medium">
+            {updateStatusMsg}
+          </div>
+        </div>
+      )}
+
       {backupNotice && (
         <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3">
           <div className="px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-xs font-medium">
@@ -771,6 +920,15 @@ export const App: React.FC = () => {
             ), non affiliato né approvato dall&apos;Università degli Studi di Napoli Federico II o dai docenti del corso. Dati salvati solo in locale · zero telemetria.
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <button
+              type="button"
+              disabled={updateChecking}
+              onClick={handleManualUpdateCheck}
+              className="hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3 h-3 ${updateChecking ? 'animate-spin' : ''}`} />
+              <span>v{APP_VERSION} · Aggiornamenti</span>
+            </button>
             <button
               type="button"
               onClick={handleExportProgress}

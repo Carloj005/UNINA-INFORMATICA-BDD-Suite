@@ -1052,6 +1052,76 @@ pub async fn run_ai_prompt(
     })
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitHubReleaseCheck {
+    pub has_update: bool,
+    pub latest_version: String,
+    pub release_url: String,
+    pub notes: String,
+}
+
+pub fn is_newer_semver(candidate: &str, current: &str) -> bool {
+    let parse = |s: &str| -> (u64, u64, u64) {
+        let clean = s.trim().trim_start_matches('v').split('-').next().unwrap_or("");
+        let mut parts = clean.split('.').map(|p| p.parse::<u64>().unwrap_or(0));
+        (
+            parts.next().unwrap_or(0),
+            parts.next().unwrap_or(0),
+            parts.next().unwrap_or(0),
+        )
+    };
+    parse(candidate) > parse(current)
+}
+
+#[tauri::command]
+pub async fn check_github_latest_release(
+    current_version: String,
+) -> Result<GitHubReleaseCheck, String> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(6))
+        .user_agent(format!("UNINA-BDD-Suite/{current_version}"))
+        .build()
+        .map_err(|e| format!("Errore HTTP client: {e}"))?;
+    let res = client
+        .get("https://api.github.com/repos/Carloj005/UNINA-INFORMATICA-BDD-Suite/releases/latest")
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+        .map_err(|e| format!("Impossibile contattare GitHub Releases: {e}"))?;
+    if !res.status().is_success() {
+        return Err(format!("GitHub API HTTP {}", res.status()));
+    }
+    let val: Value = res
+        .json()
+        .await
+        .map_err(|e| format!("Risposta GitHub non valida: {e}"))?;
+    let tag = val
+        .get("tag_name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim();
+    let latest_version = tag.trim_start_matches('v').to_string();
+    let release_url = val
+        .get("html_url")
+        .and_then(|v| v.as_str())
+        .unwrap_or("https://github.com/Carloj005/UNINA-INFORMATICA-BDD-Suite/releases")
+        .to_string();
+    let notes = val
+        .get("body")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .chars()
+        .take(500)
+        .collect();
+    Ok(GitHubReleaseCheck {
+        has_update: !latest_version.is_empty() && is_newer_semver(&latest_version, &current_version),
+        latest_version,
+        release_url,
+        notes,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1102,5 +1172,14 @@ mod tests {
         assert_eq!(CliProvider::from_id("gemini"), Some(CliProvider::Gemini));
         assert_eq!(CliProvider::from_id("sh"), None);
         assert_eq!(CliProvider::from_id("bash -c id"), None);
+    }
+
+    #[test]
+    fn semver_comparison_detects_newer_releases() {
+        assert!(is_newer_semver("v1.0.1", "1.0.0"));
+        assert!(is_newer_semver("1.2.0", "1.0.9"));
+        assert!(is_newer_semver("2.0.0", "1.9.9"));
+        assert!(!is_newer_semver("1.0.1", "1.0.1"));
+        assert!(!is_newer_semver("1.0.0", "1.0.1"));
     }
 }

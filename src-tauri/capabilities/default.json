@@ -1,9 +1,11 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Minimal desktop capability for UNINA BDD Esame 30L Suite",
+  "description": "Desktop capabilities for UNINA BDD Esame 30L Suite (core + signed updater + relaunch)",
   "windows": ["main"],
   "permissions": [
-    "core:default"
+    "core:default",
+    "updater:default",
+    "process:default"
   ]
 }

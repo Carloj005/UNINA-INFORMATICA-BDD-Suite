@@ -1,6 +1,6 @@
 {
   "name": "unina-informatica-bdd-suite",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Suite interattiva open-source per Basi di Dati I (UNINA Informatica) — App Desktop Win/macOS/Linux (Tauri v2) + PWA Offline con SQLite WASM e Multi-Agent AI opzionale.",
   "license": "MIT",
   "type": "module",
@@ -19,6 +19,8 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2.5.0",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "dompurify": "^3.2.6",
     "lucide-react": "^0.511.0",
     "marked": "^15.0.12",
