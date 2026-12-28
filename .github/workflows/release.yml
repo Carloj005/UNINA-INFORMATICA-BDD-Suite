@@ -1,0 +1,122 @@
+name: Release Desktop App (Windows, macOS, Linux)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Pre-Release Quality, Privacy Gate & Draft Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run audit:public
+      - run: npm run test
+      - run: npm run typecheck
+      - name: Ensure draft release exists (avoids matrix race)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --title "UNINA BDD Esame 30L Suite $TAG" --notes "Build in corso..."
+          fi
+
+  build-desktop:
+    name: Build ${{ matrix.label }}
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows (x64)
+            platform: windows-latest
+            args: ""
+          - label: macOS Apple Silicon (arm64)
+            platform: macos-latest
+            args: "--target aarch64-apple-darwin"
+          - label: macOS Intel (x64)
+            platform: macos-latest
+            args: "--target x86_64-apple-darwin"
+          - label: Linux (ubuntu-22.04 AppImage + deb)
+            platform: ubuntu-22.04
+            args: ""
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install Linux Tauri v2 dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "UNINA BDD Esame 30L Suite ${{ github.ref_name }}"
+          releaseBody: |
+            ## UNINA BDD Esame 30L Suite — App Desktop Offline + Multi-Agent AI
+
+            Progetto studentesco open-source **non ufficiale** dell'ecosistema [UNINA-INFORMATICA](https://github.com/Carloj005/UNINA-INFORMATICA).
+
+            ### Download Rapido
+            - **Windows**: `.msi` o `-setup.exe`
+            - **macOS Apple Silicon (M1–M4)**: `_aarch64.dmg`
+            - **macOS Intel**: `_x64.dmg`
+            - **Linux**: `.AppImage` (universale) o `.deb` (Ubuntu/Debian)
+            - **Browser / Android / iOS (senza installazione)**: https://carloj005.github.io/UNINA-INFORMATICA-BDD-Suite/
+
+            ### Nota Firma Digitale (SmartScreen / Gatekeeper)
+            I pacchetti open-source non hanno certificato commerciale a pagamento:
+            - **Windows**: se appare *Windows SmartScreen*, clicca **Ulteriori informazioni → Esegui comunque**.
+            - **macOS**: al primo avvio usa **Tasto destro → Apri** (oppure `xattr -cr "/Applications/UNINA BDD Esame 30L Suite.app"`).
+            - Verifica sempre l'integrità dei binari con `SHA256SUMS.txt` allegato a questa release.
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}
+
+  publish-checksums:
+    name: Generate SHA256SUMS.txt & Publish Release
+    needs: build-desktop
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release assets, compute SHA256SUMS.txt, and publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p release-assets
+          gh release download "$TAG" -D release-assets --clobber
+          cd release-assets
+          rm -f SHA256SUMS.txt
+          sha256sum * > SHA256SUMS.txt
+          gh release upload "$TAG" SHA256SUMS.txt --clobber
+          gh release edit "$TAG" --draft=false

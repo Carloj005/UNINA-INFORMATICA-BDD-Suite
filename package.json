@@ -1,0 +1,41 @@
+{
+  "name": "unina-informatica-bdd-suite",
+  "version": "1.0.0",
+  "description": "Suite interattiva open-source per Basi di Dati I (UNINA Informatica) — App Desktop Win/macOS/Linux (Tauri v2) + PWA Offline con SQLite WASM e Multi-Agent AI opzionale.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "postinstall": "node scripts/copy-wasm.mjs",
+    "dev": "vite",
+    "build": "node scripts/copy-wasm.mjs && vite build",
+    "build:pages": "VITE_BASE=/UNINA-INFORMATICA-BDD-Suite/ npm run build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "node tests/engine.test.mjs",
+    "audit:public": "node scripts/audit-public.mjs",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.5.0",
+    "dompurify": "^3.2.6",
+    "lucide-react": "^0.511.0",
+    "marked": "^15.0.12",
+    "mermaid": "^11.6.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "sql.js": "^1.13.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.7",
+    "@tauri-apps/cli": "^2.5.0",
+    "@types/dompurify": "^3.0.5",
+    "@types/react": "^19.1.5",
+    "@types/react-dom": "^19.1.5",
+    "@vitejs/plugin-react": "^4.7.0",
+    "tailwindcss": "^4.1.7",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}

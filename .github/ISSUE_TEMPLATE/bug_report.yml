@@ -1,0 +1,32 @@
+name: Segnala un Bug o Errore nel Compilatore
+description: Segnala un malfunzionamento dell'app Desktop, della PWA, dei compilatori (AR/SQL/PLSQL) o di un esercizio.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Piattaforma
+      options:
+        - Web App / PWA (Desktop Browser)
+        - Web App / PWA (Android / iOS)
+        - Desktop Windows (.msi / .exe)
+        - Desktop macOS (.dmg)
+        - Desktop Linux (.AppImage / .deb)
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Descrizione del problema
+      description: Spiega cosa stavi facendo (es. numero esercizio, query scritta, errore ottenuto).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passi per riprodurre
+      placeholder: |
+        1. Apri ...
+        2. Inserisci ...
+        3. Premi Compila ...

@@ -1,0 +1,22 @@
+# Dependencies & Build outputs
+node_modules/
+dist/
+src-tauri/target/
+
+# Local user data & env secrets
+data/
+*.local
+.env
+.env.*
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+.vscode/
+.idea/
+
+# Copied runtime WASM artifact (regenerated on postinstall/build)
+# Kept tracked only if needed? Better ignored or copied on build; let CI copy it cleanly.
+public/wasm/sql-wasm.wasm

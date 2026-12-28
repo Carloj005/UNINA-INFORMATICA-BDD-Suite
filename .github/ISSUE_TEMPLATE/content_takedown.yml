@@ -1,0 +1,23 @@
+name: Richiesta Rimozione o Rettifica Contenuti
+description: Richiedi la rimozione o la modifica di testi, tracce o riferimenti didattici presenti nel repository.
+title: "[Takedown / Rettifica] "
+labels: ["content-review"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Questo è un progetto studentesco open-source non ufficiale. Qualsiasi segnalazione fondata relativa a copyright, privacy o rettifica di contenuti didattici viene presa in carico con priorità.
+  - type: input
+    id: target
+    attributes:
+      label: Sezione / File / Traccia interessata
+      placeholder: "Es. Traccia 19-01-2023 Ex 4 oppure Playbook 02..."
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: Motivazione e azione richiesta
+      description: Indica se richiedi una rettifica, l'attribuzione o la rimozione completa.
+    validations:
+      required: true

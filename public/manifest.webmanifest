@@ -1,0 +1,32 @@
+{
+  "name": "UNINA BDD Esame 30L Suite",
+  "short_name": "BDD 30L Suite",
+  "description": "Suite interattiva offline per l'esame scritto di Basi di Dati I — ecosistema studentesco UNINA-INFORMATICA.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0A111F",
+  "theme_color": "#0F2C59",
+  "lang": "it-IT",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
