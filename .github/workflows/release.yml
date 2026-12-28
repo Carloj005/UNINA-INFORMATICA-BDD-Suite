@@ -111,12 +111,30 @@ jobs:
       - name: Download release assets, compute SHA256SUMS.txt, and publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
           mkdir -p release-assets
-          gh release download "$TAG" -D release-assets --clobber
+          gh release download "$TAG" -R "$REPO" -D release-assets --clobber
           cd release-assets
           rm -f SHA256SUMS.txt
           sha256sum * > SHA256SUMS.txt
-          gh release upload "$TAG" SHA256SUMS.txt --clobber
-          gh release edit "$TAG" --draft=false
+          gh release upload "$TAG" -R "$REPO" SHA256SUMS.txt --clobber
+          gh release edit "$TAG" -R "$REPO" --draft=false --latest --notes-file - <<'EOF'
+          ## UNINA BDD Esame 30L Suite — App Desktop Offline + Multi-Agent AI
+
+          Progetto studentesco open-source **non ufficiale** dell'ecosistema [UNINA-INFORMATICA](https://github.com/Carloj005/UNINA-INFORMATICA).
+
+          ### Download Rapido
+          - **Windows (x64)**: `.msi` oppure `-setup.exe`
+          - **macOS Apple Silicon (M1–M4)**: `_aarch64.dmg`
+          - **macOS Intel (x64)**: `_x64.dmg`
+          - **Linux**: `.AppImage` (universale), `.deb` (Ubuntu/Debian) o `.rpm` (Fedora)
+          - **Browser / Android / iOS (zero installazione, PWA offline)**: https://carloj005.github.io/UNINA-INFORMATICA-BDD-Suite/
+
+          ### Nota Firma Digitale (SmartScreen / Gatekeeper)
+          Trattandosi di software studentesco open-source senza certificato commerciale di code-signing:
+          - **Windows**: se appare *Windows SmartScreen*, clicca **Ulteriori informazioni → Esegui comunque**.
+          - **macOS**: al primo avvio usa **Tasto destro → Apri** (oppure `xattr -cr "/Applications/UNINA BDD Esame 30L Suite.app"`).
+          - **Verifica integrità**: controlla i checksum in `SHA256SUMS.txt` allegato a questa release.
+          EOF
