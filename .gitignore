@@ -4,7 +4,7 @@ dist/
 src-tauri/target/
 
 # Local user data & env secrets
-data/
+/data/
 *.local
 .env
 .env.*
